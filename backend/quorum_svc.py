@@ -23,11 +23,15 @@ def preview(proposal_id: int, user=Depends(current_user)):
         if not council:
             raise HTTPException(404, "议事会不存在")
         total = 0.0
+        snapshot_status = None
         if prop["snapshot_id"]:
             snap = conn.execute(
                 "SELECT * FROM power_snapshots WHERE id=?", (prop["snapshot_id"],)
             ).fetchone()
-            total = float(snap["total_power"]) if snap else 0.0
+            if snap is not None:
+                snapshot_status = snap["status"]
+                # 作废快照票权归零，禁止按历史总算力判达法定人数（假绿防线）
+                total = float(snap["total_power"]) if snap["status"] == "frozen" else 0.0
         yes = float(prop["yes_power"])
         no = float(prop["no_power"])
         abstain = float(prop["abstain_power"])
@@ -43,6 +47,7 @@ def preview(proposal_id: int, user=Depends(current_user)):
                 "quorum_bps": council["quorum_bps"],
                 "pass_bps": council["pass_bps"],
             },
+            "snapshot_status": snapshot_status,
             "total_power": total,
             "cast_power": cast,
             "turnout_bps": int((cast / total) * 10000) if total > 0 else 0,
@@ -68,12 +73,15 @@ def council_matrix(council_id: int, user=Depends(current_user)):
         out = []
         for prop in props:
             total = 0.0
+            snapshot_status = None
             if prop["snapshot_id"]:
                 snap = conn.execute(
-                    "SELECT total_power FROM power_snapshots WHERE id=?",
+                    "SELECT status, total_power FROM power_snapshots WHERE id=?",
                     (prop["snapshot_id"],),
                 ).fetchone()
-                total = float(snap["total_power"]) if snap else 0.0
+                if snap is not None:
+                    snapshot_status = snap["status"]
+                    total = float(snap["total_power"]) if snap["status"] == "frozen" else 0.0
             reached, passed = quorum_ok(
                 prop["yes_power"],
                 prop["no_power"],
@@ -87,6 +95,7 @@ def council_matrix(council_id: int, user=Depends(current_user)):
                     "proposal_id": prop["id"],
                     "code": prop["code"],
                     "status": prop["status"],
+                    "snapshot_status": snapshot_status,
                     "yes_power": prop["yes_power"],
                     "no_power": prop["no_power"],
                     "abstain_power": prop["abstain_power"],

@@ -108,6 +108,10 @@ def tally_proposal(proposal_id: int, user=Depends(require_roles("admin", "delega
         snap = conn.execute(
             "SELECT * FROM power_snapshots WHERE id=?", (prop["snapshot_id"],)
         ).fetchone()
+        # 票权要求引用检查：作废快照不得作为正式计票基数
+        if snap is None or snap["status"] != "frozen":
+            cur_status = snap["status"] if snap else "missing"
+            raise HTTPException(409, f"票权快照已作废（{cur_status}），禁止计票")
         reached, passed = quorum_ok(
             prop["yes_power"],
             prop["no_power"],

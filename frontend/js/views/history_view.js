@@ -15,7 +15,10 @@ window.VSHistory = {
           <div class="tl-dot"></div>
           <div class="tl-body">
             <div class="t">{{ fmt(r.created_at) }} · {{ r.kind }} · {{ r.actor }}</div>
-            <div>{{ r.action }} → {{ r.target }}</div>
+            <div>{{ r.action }} → {{ r.target }}
+              <span class="tag warn" v-if="r.action==='snapshot.void.shadow'">影子作废草案·正式零改</span>
+              <span class="tag bad" v-else-if="r.action==='snapshot.void'">正式作废</span>
+            </div>
             <div>{{ r.detail }}</div>
           </div>
         </div>

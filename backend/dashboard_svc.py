@@ -24,6 +24,8 @@ def dashboard(user=Depends(current_user)):
         queue_ready = c("SELECT COUNT(*) FROM timelock_queue WHERE status='ready'")
         queue_queued = c("SELECT COUNT(*) FROM timelock_queue WHERE status='queued'")
         frozen_snaps = c("SELECT COUNT(*) FROM power_snapshots WHERE status='frozen'")
+        void_snaps = c("SELECT COUNT(*) FROM power_snapshots WHERE status='void'")
+        void_drafts = c("SELECT COUNT(*) FROM snapshot_void_drafts")
         active_delegates = c("SELECT COUNT(*) FROM delegates WHERE status='active'")
         return {
             "product": PRODUCT_META["name"],
@@ -33,6 +35,8 @@ def dashboard(user=Depends(current_user)):
             "councils": c("SELECT COUNT(*) FROM councils"),
             "active_delegates": active_delegates,
             "frozen_snapshots": frozen_snaps,
+            "void_snapshots": void_snaps,
+            "void_drafts": void_drafts,
             "proposals_by_status": by_status,
             "timelock_queued": queue_queued,
             "timelock_ready": queue_ready,

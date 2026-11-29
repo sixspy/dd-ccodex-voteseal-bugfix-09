@@ -40,6 +40,10 @@ window.VSQuorum = {
       </div>
       <button class="btn" @click="loadPreview">测算</button>
       <div v-if="preview" style="margin-top:0.75rem">
+        <p>引用快照状态
+          <span class="tag" :class="preview.snapshot_status==='frozen' ? 'ok' : 'bad'">{{ preview.snapshot_status || '-' }}</span>
+          <span class="tag bad" v-if="preview.snapshot_status==='void'">票权基数归零·禁止假绿</span>
+        </p>
         <p>出席 bps {{ preview.turnout_bps }} · 赞成占比 bps {{ preview.yes_share_bps }}</p>
         <p>
           法定人数
@@ -58,10 +62,11 @@ window.VSQuorum = {
       <button class="btn" @click="loadMatrix">刷新矩阵</button>
       <div class="table-wrap" v-if="matrix" style="margin-top:0.75rem">
         <table>
-          <thead><tr><th>提案</th><th>状态</th><th>赞成</th><th>反对</th><th>弃权</th><th>总算力</th><th>法定</th><th>通过</th></tr></thead>
+          <thead><tr><th>提案</th><th>状态</th><th>快照</th><th>赞成</th><th>反对</th><th>弃权</th><th>总算力</th><th>法定</th><th>通过</th></tr></thead>
           <tbody>
             <tr v-for="x in matrix.items" :key="x.proposal_id">
               <td>{{ x.code }}</td><td>{{ x.status }}</td>
+              <td><span class="tag" :class="x.snapshot_status==='frozen' ? 'ok' : (x.snapshot_status==='void' ? 'bad' : 'warn')">{{ x.snapshot_status || '-' }}</span></td>
               <td>{{ x.yes_power }}</td><td>{{ x.no_power }}</td><td>{{ x.abstain_power }}</td><td>{{ x.total_power }}</td>
               <td>{{ x.quorum_reached ? '是' : '否' }}</td>
               <td>{{ x.would_pass ? '是' : '否' }}</td>

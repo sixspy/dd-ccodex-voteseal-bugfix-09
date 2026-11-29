@@ -72,6 +72,15 @@ CREATE TABLE IF NOT EXISTS power_snapshots(
   frozen_at REAL,
   note TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS snapshot_void_drafts(
+  id INTEGER PRIMARY KEY,
+  snapshot_id INTEGER NOT NULL REFERENCES power_snapshots(id),
+  snapshot_code TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  status_after_attempt TEXT NOT NULL,
+  created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS snapshot_rows(
   id INTEGER PRIMARY KEY,
   snapshot_id INTEGER NOT NULL REFERENCES power_snapshots(id),
@@ -357,11 +366,18 @@ def rows_to_list(rows) -> list:
 
 
 def audit(conn: sqlite3.Connection, actor: str, action: str, target: str, detail: str) -> None:
-    code = f"AUD-{int(time.time() * 1000) % 10_000_000:07d}"
-    conn.execute(
-        "INSERT INTO audit_logs(code,actor,action,target,detail,created_at) VALUES(?,?,?,?,?,?)",
-        (code, actor, action, target, detail, time.time()),
-    )
+    # 并发临界区内同毫秒可能撞 code，退避重取，避免争用写口因审计码冲突整体回滚
+    for _ in range(5):
+        code = f"AUD-{int(time.time() * 1000) % 10_000_000:07d}"
+        try:
+            conn.execute(
+                "INSERT INTO audit_logs(code,actor,action,target,detail,created_at) VALUES(?,?,?,?,?,?)",
+                (code, actor, action, target, detail, time.time()),
+            )
+            return
+        except sqlite3.IntegrityError:
+            time.sleep(0.002)
+    raise sqlite3.IntegrityError("audit code collision after retries")
 
 
 def require_users():

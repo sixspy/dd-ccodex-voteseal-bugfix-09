@@ -17,6 +17,8 @@ window.VSDashboard = {
         '议事会': d.councils,
         '活跃委托人': d.active_delegates,
         '冻结快照': d.frozen_snapshots,
+        '作废快照': d.void_snapshots,
+        '影子作废草案': d.void_drafts,
         '时锁排队': d.timelock_queued,
         '可执行': d.timelock_ready,
         '执行回执': d.receipts,

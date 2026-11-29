@@ -22,17 +22,34 @@ class BallotIn(BaseModel):
     note: str = ""
 
 
-# BUGFIX-09 埋雷：投票页把作废快照当成仍可计票假绿
+def _ballot_rows_sql(where: str) -> str:
+    # 跨表联查 power_snapshots：作废快照下的选票须明示不可计票，禁止假绿
+    return (
+        "SELECT b.*, ps.status AS snapshot_status, "
+        "CASE WHEN ps.status='frozen' THEN 1 ELSE 0 END AS countable, "
+        "CASE WHEN ps.status='frozen' THEN b.power ELSE 0 END AS counted_power "
+        "FROM ballots b "
+        "JOIN proposals p ON p.id=b.proposal_id "
+        "LEFT JOIN power_snapshots ps ON ps.id=p.snapshot_id "
+        + where
+    )
+
+
 @router.get("")
 def list_ballots(proposal_id: int | None = None, user=Depends(current_user)):
     with connect() as conn:
         if proposal_id:
             rows = conn.execute(
-                "SELECT * FROM ballots WHERE proposal_id=? ORDER BY id", (proposal_id,)
+                _ballot_rows_sql("WHERE b.proposal_id=? ORDER BY b.id"), (proposal_id,)
             ).fetchall()
         else:
-            rows = conn.execute("SELECT * FROM ballots ORDER BY id DESC LIMIT 200").fetchall()
-        return rows_to_list(rows)
+            rows = conn.execute(
+                _ballot_rows_sql("ORDER BY b.id DESC LIMIT 200")
+            ).fetchall()
+        data = rows_to_list(rows)
+        for item in data:
+            item["countable"] = bool(item.get("countable"))
+        return data
 
 
 @router.post("")
@@ -46,6 +63,13 @@ def cast_ballot(body: BallotIn, user=Depends(require_roles("admin", "delegate"))
             assert_proposal_status(prop, "voting")
             if prop["voting_ends_at"] and time.time() > prop["voting_ends_at"]:
                 raise HTTPException(409, "投票已截止")
+            # 跨表联查票权快照：作废快照禁止再计票（选票算力归零防线）
+            snap = conn.execute(
+                "SELECT * FROM power_snapshots WHERE id=?", (prop["snapshot_id"],)
+            ).fetchone()
+            if snap is None or snap["status"] != "frozen":
+                cur_status = snap["status"] if snap else "missing"
+                raise HTTPException(409, f"票权快照已作废（{cur_status}），禁止计票")
             if conn.execute(
                 "SELECT 1 FROM ballots WHERE proposal_id=? AND voter=?",
                 (body.proposal_id, body.voter),

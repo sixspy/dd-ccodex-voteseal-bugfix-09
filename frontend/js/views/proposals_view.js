@@ -57,7 +57,8 @@ window.VSProposals = {
     <div class="panel" v-if="detail">
       <h2>提案详情 {{ detail.code }}</h2>
       <p>{{ detail.body }}</p>
-      <p>调用摘要：{{ detail.calldata_digest }} · 快照 {{ detail.snapshot_id }}</p>
+      <p>调用摘要：{{ detail.calldata_digest }} · 引用快照号 {{ detail.snapshot_id }}</p>
+      <p class="msg">票权引用检查：仅当引用快照保持 frozen 时方可计票；快照作废后计票写口拒写、票权基数归零。</p>
     </div>
   </div>`
 };

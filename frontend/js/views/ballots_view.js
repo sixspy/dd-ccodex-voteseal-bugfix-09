@@ -12,6 +12,7 @@ window.VSBallots = {
     <div class="msg err" v-if="err">{{ err }}</div>
     <div class="panel">
       <h2>投票</h2>
+      <p class="msg">票权引用检查：投票写口跨表联查快照状态，快照已作废则整笔拒写，选票算力不入账。</p>
       <div class="form-row">
         <div class="field"><label>票号</label><input v-model="form.code" /></div>
         <div class="field"><label>提案 ID</label><input type="number" v-model.number="form.proposal_id" /></div>
@@ -26,10 +27,14 @@ window.VSBallots = {
       <h2>选票</h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>票号</th><th>提案</th><th>地址</th><th>选择</th><th>算力</th></tr></thead>
+          <thead><tr><th>票号</th><th>提案</th><th>地址</th><th>选择</th><th>原始算力</th><th>快照状态</th><th>计票算力</th><th>可计票</th></tr></thead>
           <tbody>
             <tr v-for="r in rows" :key="r.id">
-              <td>{{ r.code }}</td><td>{{ r.proposal_id }}</td><td>{{ r.voter }}</td><td>{{ r.choice }}</td><td>{{ r.power }}</td>
+              <td>{{ r.code }}</td><td>{{ r.proposal_id }}</td><td>{{ r.voter }}</td><td>{{ r.choice }}</td>
+              <td>{{ r.power }}</td>
+              <td><span class="tag" :class="r.snapshot_status==='frozen' ? 'ok' : 'bad'">{{ r.snapshot_status || '-' }}</span></td>
+              <td>{{ r.counted_power }}</td>
+              <td><span class="tag" :class="r.countable ? 'ok' : 'bad'">{{ r.countable ? '可计票' : '不可计票' }}</span></td>
             </tr>
           </tbody>
         </table>
